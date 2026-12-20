@@ -7,7 +7,7 @@ pub struct ImdbItem {
     pub id: Option<String>,
     pub l: Option<String>,
     pub qid: Option<String>,
-    pub y: Option<String>,
+    pub y: Option<i64>,
     pub s: Option<String>,
     pub rank: Option<i64>,
 }
@@ -67,7 +67,7 @@ pub async fn handle_imdb_search(
         if movie_only && item.qid.as_deref() != Some("movie") { return false; }
         if tv_only && item.qid.as_deref() != Some("tvSeries") && item.qid.as_deref() != Some("tvMiniSeries") { return false; }
         if let Some(y) = year {
-            if let Some(item_year) = item.y.as_ref().and_then(|s| s.parse::<i64>().ok()) {
+            if let Some(item_year) = item.y {
                 if item_year != y { return false; }
             }
         }
@@ -86,7 +86,7 @@ pub async fn handle_imdb_search(
 
     for item in results.iter().take(3) {
         let result_title = item.l.as_deref().unwrap_or(&title);
-        let result_year = item.y.as_ref().map(|y| format!(" ({})", y)).unwrap_or_default();
+        let result_year = item.y.map(|y| format!(" ({})", y)).unwrap_or_default();
         let cast = item.s.as_ref().map(|s| format!(" · {}", s)).unwrap_or_default();
         let url = format!("https://www.imdb.com/title/{}/", item.id.as_deref().unwrap_or(""));
         let content_type = if item.qid.as_deref() == Some("tvSeries") || item.qid.as_deref() == Some("tvMiniSeries") { "series" } else { "movie" };
