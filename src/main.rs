@@ -53,15 +53,20 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         port: Some(port),
         use_tls: Some(tls),
         password: Some(password),
+        channels: channels.clone(),
+        ping_time: Some(120),
+        ping_timeout: Some(60),
         ..irc::client::data::Config::default()
     };
 
     let mut irc_client = Client::from_config(irc_config).await?;
 
-    for channel in &channels {
-        println!("Joining channel: {}", channel);
-        irc_client.send_join(channel)?;
-    }
+    // Send NICK/USER to register with the IRC server.
+    // The irc crate's built-in handler will auto-join channels from the config
+    // once the MOTD is received (RPL_ENDOFMOTD / ERR_NOMOTD).
+    irc_client.identify()?;
+
+    println!("Registered as {}, waiting for MOTD to join channels...", nick);
 
     let state_loop = Arc::clone(&state);
     let mut stream = irc_client.stream()?;
@@ -70,9 +75,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         match message {
             Ok(msg) => {
                 match &msg.command {
-                    Command::PING(server, _) => {
-                        let pong = format!("PONG :{}", server);
-                        let _ = irc_client.send(pong.as_str());
+                    Command::JOIN(chan, _, _) => {
+                        let source_nick = match &msg.prefix {
+                            Some(irc::proto::Prefix::Nickname(n, _, _)) => n.clone(),
+                            _ => String::new(),
+                        };
+                        if source_nick == nick {
+                            println!("Joined channel: {}", chan);
+                        }
                     }
                     Command::PRIVMSG(target, text) => {
                         let prefix_str = match &msg.prefix {
