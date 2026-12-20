@@ -2,3 +2,5 @@
 config.json
 *.db
 HANDOFF.md
+undertweet
+undertweet.d
