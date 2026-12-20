@@ -39,7 +39,7 @@ pub async fn handle_message(
         return;
     }
     if message == ".source" {
-        notice(nick, &format!("{} [Rust] :: Source https://github.com/Underdoge/undertweet", state.config.irc.nick));
+        notice(nick, &format!("{} [Rust] :: Source https://github.com/Underdoge/undertweet-rs", state.config.irc.nick));
         return;
     }
     if message == ".modules" { handle_modules(state, nick, target, hostname, notice); return; }
