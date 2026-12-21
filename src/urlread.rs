@@ -36,7 +36,7 @@ pub async fn handle_url_read(
 
 /// Extract the first URL from a message string.
 fn extract_url(message: &str) -> Option<String> {
-    let re = Regex::new(r"(https?://(?:www\.)?[-a-zA-Z0-9@:%._\+~#=]{2,256}\.[a-z]{2,6}\b(?:[-a-zA-Z0-9@:%_\+.~#?&//=]*)").unwrap();
+    let re = Regex::new(r"(https?://(?:www\.)?[-a-zA-Z0-9@:%._\+~#=]{2,256}\.[a-z]{2,6}\b(?:[-a-zA-Z0-9@:%_\+.~#?&//=]*))").unwrap();
     re.captures(message).and_then(|caps| caps.get(0).map(|m| m.as_str().to_string()))
 }
 
