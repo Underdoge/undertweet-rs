@@ -173,6 +173,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                             &state_loop, &nick, &ident, &hostname, &target_str, &text_str,
                             &|to, msg| { let _ = irc_client.send_privmsg(to, msg); },
                             &|from, msg| { let _ = irc_client.send_notice(from, msg); },
+                            &|chan| { let _ = irc_client.send_join(chan); },
                         ).await;
                     }
                     _ => {}

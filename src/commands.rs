@@ -26,7 +26,7 @@ const VALID_MODULES: &[&str] = &["url read", "imdb", "youtube read", "youtube se
 pub async fn handle_message(
     state: &Arc<BotState>, nick: &str, ident: &str, hostname: &str,
     target: &str, message: &str,
-    say: &dyn Fn(&str, &str), notice: &dyn Fn(&str, &str),
+    say: &dyn Fn(&str, &str), notice: &dyn Fn(&str, &str), join: &dyn Fn(&str),
 ) {
     if state.config.irc.ignore_hostnames.contains(&hostname.to_string())
         || state.config.irc.ignore_nicks.contains(&nick.to_string())
@@ -52,6 +52,7 @@ pub async fn handle_message(
     if message.starts_with(".ignore ") { handle_ignore(state, hostname, message, notice); return; }
     if message.starts_with(".unignore ") { handle_unignore(state, hostname, message, notice); return; }
     if message == ".ignoring" { handle_ignoring(state, nick, hostname, notice); return; }
+    if message.starts_with("join ") { handle_join_command(state, nick, hostname, message, notice, join); return; }
 
     if message.starts_with(".imdb ") {
         if is_module_enabled(state, target, "imdb") {
@@ -164,4 +165,33 @@ fn handle_ignoring(state: &Arc<BotState>, nick: &str, hostname: &str, notice: &d
         }
         _ => { notice(nick, "No ignored channels."); }
     }
+}
+
+fn handle_join_command(
+    state: &Arc<BotState>, nick: &str, hostname: &str, message: &str,
+    notice: &dyn Fn(&str, &str), join: &dyn Fn(&str),
+) {
+    // Check if the sender is an admin (by nick or hostname)
+    let is_admin_nick = state.config.irc.admin_nicks.contains(&nick.to_string());
+    let is_admin_hostname = state.config.irc.admin_hostnames.contains(&hostname.to_string());
+    if !is_admin_nick && !is_admin_hostname {
+        notice(nick, "You must be a bot admin to perform that action.");
+        return;
+    }
+
+    let channel = message.strip_prefix("join ").unwrap_or("").trim().to_string();
+    if channel.is_empty() {
+        notice(nick, "Usage: join <#channel_name>");
+        return;
+    }
+
+    // Check if the channel is ignored in the database
+    if state.db.is_channel_ignored(&channel).unwrap_or(false) {
+        notice(nick, &format!("Channel '{}' is server-side ignored.", channel));
+        return;
+    }
+
+    println!("Admin {}!{} requested join to {}", nick, hostname, channel);
+    join(&channel);
+    notice(nick, &format!("Joined {}.", channel));
 }
