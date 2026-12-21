@@ -24,7 +24,8 @@ pub struct CinemetaResponse {
 
 #[derive(Debug, Deserialize)]
 pub struct CinemetaMeta {
-    pub imdb_rating: Option<f64>,
+    #[serde(rename = "imdbRating")]
+    pub imdb_rating: Option<String>,
 }
 
 /// Simple URL encoding for query strings.
@@ -109,11 +110,13 @@ async fn fetch_rating(client: &reqwest::Client, url: &str) -> String {
         if r.status().is_success() {
             if let Ok(data) = r.json::<CinemetaResponse>().await {
                 if let Some(meta) = data.meta {
-                    if let Some(rating) = meta.imdb_rating {
-                        let filled = (rating / 2.0).round() as usize;
-                        let filled_stars = "★".repeat(filled.min(5));
-                        let empty_stars = "☆".repeat(5 - filled.min(5));
-                        return format!(" · {:.1} {}", rating, colors::yellow(&filled_stars) + &colors::gray(&empty_stars));
+                    if let Some(rating_str) = meta.imdb_rating {
+                        if let Ok(rating) = rating_str.parse::<f64>() {
+                            let filled = (rating / 2.0).round() as usize;
+                            let filled_stars = "★".repeat(filled.min(5));
+                            let empty_stars = "☆".repeat(5 - filled.min(5));
+                            return format!(" · {:.1} {}", rating, colors::yellow(&filled_stars) + &colors::gray(&empty_stars));
+                        }
                     }
                 }
             }
