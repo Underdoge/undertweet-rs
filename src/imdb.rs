@@ -106,21 +106,56 @@ pub async fn handle_imdb_search(
     }
 }
 async fn fetch_rating(client: &reqwest::Client, url: &str) -> String {
-    if let Ok(r) = client.get(url).header("Accept-Language", "en-US").header("User-Agent", "undertweet/3.0").send().await {
-        if r.status().is_success() {
-            if let Ok(data) = r.json::<CinemetaResponse>().await {
-                if let Some(meta) = data.meta {
-                    if let Some(rating_str) = meta.imdb_rating {
-                        if let Ok(rating) = rating_str.parse::<f64>() {
-                            let filled = (rating / 2.0).round() as usize;
-                            let filled_stars = "★".repeat(filled.min(5));
-                            let empty_stars = "☆".repeat(5 - filled.min(5));
-                            return format!(" · {:.1} {}", rating, colors::yellow(&filled_stars) + &colors::gray(&empty_stars));
+    println!("fetch_rating: requesting {}", url);
+    match client.get(url).header("Accept-Language", "en-US").header("User-Agent", "undertweet/3.0").send().await {
+        Ok(r) => {
+            println!("fetch_rating: status {}", r.status());
+            if r.status().is_success() {
+                match r.json::<CinemetaResponse>().await {
+                    Ok(data) => {
+                        println!("fetch_rating: deserialized meta={:?}", data.meta.is_some());
+                        if let Some(meta) = data.meta {
+                            println!("fetch_rating: imdb_rating={:?}", meta.imdb_rating);
+                            if let Some(rating_str) = meta.imdb_rating {
+                                if let Ok(rating) = rating_str.parse::<f64>() {
+                                    let filled = (rating / 2.0).round() as usize;
+                                    let filled_stars = "★".repeat(filled.min(5));
+                                    let empty_stars = "☆".repeat(5 - filled.min(5));
+                                    return format!(" · {:.1} {}", rating, colors::yellow(&filled_stars) + &colors::gray(&empty_stars));
+                                } else {
+                                    println!("fetch_rating: failed to parse rating string '{}'", rating_str);
+                                }
+                            } else {
+                                println!("fetch_rating: imdb_rating was None");
+                            }
                         }
+                    }
+                    Err(e) => {
+                        println!("fetch_rating: JSON parse error: {}", e);
                     }
                 }
             }
         }
+        Err(e) => {
+            println!("fetch_rating: request error: {}", e);
+        }
     }
     String::new()
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_cinemeta_deserialize() {
+        let json = r#"{"meta":{"imdbRating":"8.7","name":"The Matrix"}}"#;
+        let data: CinemetaResponse = serde_json::from_str(json).unwrap();
+        assert!(data.meta.is_some());
+        let meta = data.meta.unwrap();
+        assert!(meta.imdb_rating.is_some());
+        let rating_str = meta.imdb_rating.unwrap();
+        assert_eq!(rating_str, "8.7");
+        let rating: f64 = rating_str.parse().unwrap();
+        assert!((rating - 8.7).abs() < 0.01);
+    }
 }
