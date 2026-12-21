@@ -123,6 +123,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                         };
                         if source_nick == nick {
                             println!("Joined channel: {}", chan);
+                            let _ = state_loop.db.join_channel(&chan);
                         }
                     }
                     Command::INVITE(invited_nick, channel) => {

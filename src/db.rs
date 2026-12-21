@@ -225,4 +225,14 @@ impl Database {
         }
         Ok(result)
     }
+
+    /// Record that the bot has joined a channel (inserts if not already present).
+    pub fn join_channel(&self, channel: &str) -> Result<(), rusqlite::Error> {
+        let conn = self.conn.lock().unwrap();
+        conn.execute(
+            "INSERT OR IGNORE INTO channels (t_channel_name, ignore) VALUES (?, 0)",
+            params![channel],
+        )?;
+        Ok(())
+    }
 }

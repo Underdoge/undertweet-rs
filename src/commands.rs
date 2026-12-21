@@ -193,5 +193,6 @@ fn handle_join_command(
 
     println!("Admin {}!{} requested join to {}", nick, hostname, channel);
     join(&channel);
+    let _ = state.db.join_channel(&channel);
     notice(nick, &format!("Joined {}.", channel));
 }
