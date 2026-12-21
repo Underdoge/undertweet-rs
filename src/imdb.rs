@@ -1,4 +1,5 @@
 use crate::colors;
+use crate::config::Config;
 use regex::Regex;
 use serde::Deserialize;
 
@@ -18,12 +19,7 @@ pub struct ImdbResponse {
 }
 
 #[derive(Debug, Deserialize)]
-pub struct CinemetaResponse {
-    pub meta: Option<CinemetaMeta>,
-}
-
-#[derive(Debug, Deserialize)]
-pub struct CinemetaMeta {
+pub struct OmdbResponse {
     #[serde(rename = "imdbRating")]
     pub imdb_rating: Option<String>,
 }
@@ -42,7 +38,7 @@ fn urlencoding(s: &str) -> String {
 /// Fetch IMDb rating from cinemeta and format as stars.
 /// Handle an `.imdb` search command.
 pub async fn handle_imdb_search(
-    client: &reqwest::Client, to: &str, from: &str, message: &str,
+    config: &Config, client: &reqwest::Client, to: &str, from: &str, message: &str,
     say_fn: &dyn Fn(&str, &str), notice_fn: &dyn Fn(&str, &str),
 ) {
     let title_raw = match message.strip_prefix(".imdb ") { Some(t) => t.trim().to_string(), None => return };
@@ -90,8 +86,8 @@ pub async fn handle_imdb_search(
         let result_year = item.y.map(|y| format!(" ({})", y)).unwrap_or_default();
         let cast = item.s.as_ref().map(|s| format!(" · {}", s)).unwrap_or_default();
         let url = format!("https://www.imdb.com/title/{}/", item.id.as_deref().unwrap_or(""));
-        let content_type = if item.qid.as_deref() == Some("tvSeries") || item.qid.as_deref() == Some("tvMiniSeries") { "series" } else { "movie" };
-        let rating_url = format!("https://v3-cinemeta.strem.io/meta/{}/{}.json", content_type, item.id.as_deref().unwrap_or(""));
+        // let content_type = if item.qid.as_deref() == Some("tvSeries") || item.qid.as_deref() == Some("tvMiniSeries") { "series" } else { "movie" };
+        let rating_url = format!("http://www.omdbapi.com/?i={}&apikey={}", item.id.as_deref().unwrap_or(""), config.omdb.api_key);
         let stars = fetch_rating(client, &rating_url).await;
         let out = format!("{}{}{}{} · {}", result_title, result_year, stars, cast, url);
         if out.len() > 350 {
@@ -108,15 +104,13 @@ pub async fn handle_imdb_search(
 async fn fetch_rating(client: &reqwest::Client, url: &str) -> String {
     if let Ok(r) = client.get(url).header("Accept-Language", "en-US").header("User-Agent", "undertweet/3.0").send().await {
         if r.status().is_success() {
-            if let Ok(data) = r.json::<CinemetaResponse>().await {
-                if let Some(meta) = data.meta {
-                    if let Some(rating_str) = meta.imdb_rating {
-                        if let Ok(rating) = rating_str.parse::<f64>() {
-                            let filled = (rating / 2.0).round() as usize;
-                            let filled_stars = "★".repeat(filled.min(5));
-                            let empty_stars = "☆".repeat(5 - filled.min(5));
-                            return format!(" · {:.1} {}", rating, colors::yellow(&filled_stars) + &colors::gray(&empty_stars));
-                        }
+            if let Ok(data) = r.json::<OmdbResponse>().await {
+                if let Some(rating_str) = data.imdb_rating {
+                    if let Ok(rating) = rating_str.parse::<f64>() {
+                        let filled = (rating / 2.0).round() as usize;
+                        let filled_stars = "★".repeat(filled.min(5));
+                        let empty_stars = "☆".repeat(5 - filled.min(5));
+                        return format!(" · {:.1} {}", rating, colors::yellow(&filled_stars) + &colors::gray(&empty_stars));
                     }
                 }
             }

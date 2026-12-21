@@ -56,7 +56,7 @@ pub async fn handle_message(
 
     if message.starts_with(".imdb ") {
         if is_module_enabled(state, target, "imdb") {
-            imdb::handle_imdb_search(&state.client, target, nick, message, &|to, msg| say(to, msg), &|from, msg| notice(from, msg)).await;
+            imdb::handle_imdb_search(&state.config, &state.client, target, nick, message, &|to, msg| say(to, msg), &|from, msg| notice(from, msg)).await;
         } else { notice(nick, &format!("The 'imdb' module is not enabled in {}.", target)); }
         return;
     }

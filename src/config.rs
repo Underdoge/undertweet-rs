@@ -7,6 +7,7 @@ pub struct Config {
     pub sqlite3: Sqlite3Config,
     pub youtube: YoutubeConfig,
     pub twitter: TwitterConfig,
+    pub omdb: OmdbConfig,
 }
 
 #[derive(Debug, Deserialize, Clone)]
@@ -43,6 +44,13 @@ pub struct YoutubeConfig {
 pub struct TwitterConfig {
     pub bearer_token: String,
 }
+
+#[derive(Debug, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct OmdbConfig {
+    pub api_key: String,
+}
+
 
 impl Config {
     pub fn load(path: &str) -> Result<Self, Box<dyn std::error::Error>> {
