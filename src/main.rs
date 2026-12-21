@@ -52,7 +52,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         server: Some(server.clone()),
         port: Some(port),
         use_tls: Some(tls),
-        password: Some(password),
+        nick_password: Some(password),
         channels: vec![], // Don't auto-join from config; we handle it after MOTD
         ping_time: Some(120),
         ping_timeout: Some(60),
