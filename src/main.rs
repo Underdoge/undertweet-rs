@@ -84,6 +84,36 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                             println!("Joined channel: {}", chan);
                         }
                     }
+                    Command::INVITE(invited_nick, channel) => {
+                        let prefix_str = match &msg.prefix {
+                            Some(irc::proto::Prefix::Nickname(n, user, host)) => {
+                                format!("{}!{}@{}", n, user, host)
+                            }
+                            Some(irc::proto::Prefix::ServerName(name)) => name.clone(),
+                            None => String::new(),
+                        };
+                        let inviter_nick = extract_nick(&prefix_str);
+                        let inviter_hostname = extract_hostname(&prefix_str);
+                        let inviter_ident = extract_ident(&prefix_str);
+
+                        println!("Invite received: {} invited by {}!{}@{} to {}", invited_nick, inviter_nick, inviter_ident, inviter_hostname, channel);
+
+                        // Check if the channel is server-side ignored in the database
+                        let is_ignored = state_loop.db.is_channel_ignored(channel).unwrap_or(false);
+
+                        // Check if the inviter is in the ignore list
+                        let inviter_ignored = state_loop.config.irc.ignore_hostnames.contains(&inviter_hostname)
+                            || state_loop.config.irc.ignore_nicks.contains(&inviter_nick)
+                            || state_loop.config.irc.ignore_idents.contains(&inviter_ident);
+
+                        if !is_ignored && !inviter_ignored {
+                            println!("Joining channel {} (invited by {})", channel, inviter_nick);
+                            let _ = irc_client.send_join(&channel);
+                        } else {
+                            println!("Ignoring invite to {} from {} (ignored: {}, inviter ignored: {})", channel, inviter_nick, is_ignored, inviter_ignored);
+                            let _ = irc_client.send_notice(&inviter_nick, &format!("Channel '{}' is server side ignored.", channel));
+                        }
+                    }
                     Command::PRIVMSG(target, text) => {
                         let prefix_str = match &msg.prefix {
                             Some(irc::proto::Prefix::Nickname(nick, user, host)) => {
