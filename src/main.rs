@@ -13,6 +13,7 @@ use std::sync::Arc;
 use tokio::sync::Mutex;
 use futures::prelude::*;
 use irc::client::prelude::*;
+use irc::proto::Response;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -41,7 +42,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let port = app_config.irc.port;
     let password = app_config.irc.pass.clone();
     let tls = app_config.irc.tls;
-    let channels = app_config.irc.channels.clone();
 
     println!("Connecting to IRC {}:{} (TLS: {})", server, port, tls);
 
@@ -53,7 +53,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         port: Some(port),
         use_tls: Some(tls),
         password: Some(password),
-        channels: channels.clone(),
+        channels: vec![], // Don't auto-join from config; we handle it after MOTD
         ping_time: Some(120),
         ping_timeout: Some(60),
         ..irc::client::data::Config::default()
@@ -70,10 +70,51 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let state_loop = Arc::clone(&state);
     let mut stream = irc_client.stream()?;
+    let mut motd_received = false;
 
     while let Some(message) = stream.next().await {
         match message {
             Ok(msg) => {
+                // Detect MOTD end to trigger channel joining
+                if !motd_received {
+                    match &msg.command {
+                        Command::Response(Response::RPL_ENDOFMOTD, _)
+                        | Command::Response(Response::ERR_NOMOTD, _) => {
+                            motd_received = true;
+                            println!("MOTD received, joining channels...");
+
+                            // Determine which channels to join:
+                            // 1. Non-ignored channels from the database
+                            // 2. Config file channels (if DB has none)
+                            // 3. "#testing" (if neither has any)
+                            let db_channels = state_loop.db.get_channels().unwrap_or_default();
+                            let config_channels = state_loop.config.irc.channels.clone();
+                            let used_fallback = db_channels.is_empty() && config_channels.is_empty();
+
+                            let channels_to_join: Vec<String> = if !db_channels.is_empty() {
+                                println!("Joining {} channel(s) from database", db_channels.len());
+                                db_channels
+                            } else if !config_channels.is_empty() {
+                                println!("Joining {} channel(s) from config", config_channels.len());
+                                config_channels
+                            } else {
+                                println!("No channels in DB or config, joining #testing");
+                                vec!["#testing".to_string()]
+                            };
+
+                            for chan in &channels_to_join {
+                                let _ = irc_client.send_join(chan);
+                            }
+
+                            // If we fell back to #testing, send a message
+                            if used_fallback {
+                                let _ = irc_client.send_privmsg("#testing", "No channels to join, joined #testing in the meantime...");
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+
                 match &msg.command {
                     Command::JOIN(chan, _, _) => {
                         let source_nick = match &msg.prefix {
